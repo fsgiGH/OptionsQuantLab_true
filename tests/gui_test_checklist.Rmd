@@ -1,0 +1,127 @@
+---
+title: "GUI Test Checklist"
+output: html_document
+---
+
+# GUI Test Checklist  
+Version: 1.3  
+Last Updated: 2026-01-10
+
+This checklist ensures that the floating window system, chart panel, and Tabulator table behave consistently across all interactions.
+
+---
+
+# 1. Startup & Layout
+
+1.  [ ] App loads without JS errors  
+2.  [ ] All floating panels appear collapsed at the bottom  
+3.  [ ] Chart panel appears in correct position  
+4.  [ ] No horizontal scrollbars  
+5.  [ ] Menu bar visible and responsive  
+
+---
+
+# 2. Chart Panel Behavior
+
+6.  [ ] Chart panel maximizes correctly  
+7.  [ ] Chart panel restores correctly  
+8.  [ ] Menu dropdowns appear above maximized chart  
+9.  [ ] Chart panel never overlaps menu bar  
+10. [ ] Chart panel never shrinks to zero height  
+
+---
+
+# 3. Floating Panel: Collapse / Expand
+
+11. [ ] Panel expands when `_` is clicked  
+12. [ ] Panel collapses when `_` is clicked again  
+13. [ ] Collapse/expand works repeatedly (10+ cycles)  
+14. [ ] Other panels shift correctly when one expands  
+15. [ ] No panel jumps to the top of the screen  
+16. [ ] No panel becomes wider than expected  
+
+---
+
+# 4. Floating Panel: Maximize / Restore
+
+17. [ ] Maximize (`🗖`) fills the viewport below menu bar  
+18. [ ] Panel content remains visible when maximized  
+19. [ ] Tabulator table redraws fully when maximized  
+20. [ ] Restore returns panel to correct stacked position  
+21. [ ] Restore returns correct width and height  
+22. [ ] Restore returns correct top/left coordinates  
+23. [ ] Maximize/restore works repeatedly (10+ cycles)  
+24. [ ] No empty panel after maximize  
+25. [ ] No full‑width title bar after restore  
+
+---
+
+# 5. Extended State Machine Tests
+
+26. [ ] After restore from maximized state, `_` correctly expands the panel and Tabulator remains fully editable  
+27. [ ] Another panel can be expanded and maximized correctly  
+28. [ ] From maximized state, `_` collapses that panel correctly  
+29. [ ] Panel can be maximized again after collapse  
+30. [ ] Restore returns panel to correct collapsed state  
+31. [ ] Expanded panel can be expanded again after restore  
+32. [ ] Expanded → maximized → expanded cycle works  
+33. [ ] Restore from maximized returns to expanded state  
+34. [ ] Expanded → maximized → expanded cycle repeats reliably  
+35. [ ] Expanded panel can be collapsed with `_`  
+36. [ ] Collapse/expand cycle repeats reliably  
+
+---
+
+# 6. Floating Panel: Dragging & Resizing
+
+37. [ ] Panel can be dragged when not maximized  
+38. [ ] Dragging does not break layout  
+39. [ ] Panel can be resized when not maximized  
+40. [ ] Resize handle works correctly  
+41. [ ] Resizing updates expanded height  
+42. [ ] Resizing does not break Tabulator  
+43. [ ] Resizing does not break maximize/restore  
+
+---
+
+# 7. Tabulator Table Behavior (Strategy Panel)
+
+44. [ ] Table loads with 60 rows  
+45. [ ] All rows visible when panel is maximized  
+46. [ ] Table redraws correctly after maximize  
+47. [ ] Table redraws correctly after restore  
+48. [ ] Editing cells works  
+49. [ ] Validation works  
+50. [ ] Deleting rows works  
+51. [ ] No scrollbars appear outside the panel  
+
+---
+
+# 8. Menu Behavior
+
+52. [ ] View → Strategy Legs reopens the panel  
+53. [ ] Reopened panel appears in correct position  
+54. [ ] Reopened panel is not maximized  
+55. [ ] Reopened panel content is visible  
+56. [ ] Menu dropdowns appear above all panels  
+
+---
+
+# 9. Stress Tests
+
+57. [ ] Rapid clicking `_` does not break layout  
+58. [ ] Rapid clicking `🗖` does not break layout  
+59. [ ] Dragging while expanding does not break layout  
+60. [ ] Resizing then maximizing works  
+61. [ ] Maximizing then resizing (should be blocked)  
+62. [ ] Closing and reopening panels works  
+63. [ ] No panel becomes unresponsive  
+
+---
+
+# 10. Final Confirmation
+
+64. [ ] All panels behave consistently  
+65. [ ] No JS errors in console  
+66. [ ] No layout drift after window resize  
+67. [ ] Tabulator always renders fully  

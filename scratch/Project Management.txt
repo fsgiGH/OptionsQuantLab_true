@@ -1,0 +1,10 @@
+OptionsQuantLab project
+
+0. Move, rename, create good git repository
+1. Review of current functionality and a gap/logical hitch to be solved (asymmetrical payoff charts <- implied volatility)?
+2. Consolidation of current algorithms
+3. IBKR integration
+4. Additional analytical and charting features
+5. Reporting as first way of output
+----
+Possible 6: GUI?

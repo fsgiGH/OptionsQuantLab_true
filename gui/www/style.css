@@ -1,0 +1,224 @@
+:root {
+  --window-bg: white;
+  --window-border: #ccc;
+  --window-shadow: rgba(0,0,0,0.25);
+
+  --header-bg: #e6e6e6;
+  --header-text: #000;
+
+  --button-hover-bg: #d0d0d0;
+  --button-text: #000;
+
+  --content-bg: white;
+
+  --collapsed-height: 40px;
+}
+
+/* Prevent horizontal scrollbars */ 
+body { 
+  overflow-x: hidden; 
+  
+}
+
+/* ============================================================
+   CHART PANEL (background)
+   ============================================================ */
+.chart-panel {
+  position: absolute;
+  top: calc(20px + 2px); /* menu bar + small gap */
+  left: 25vw;
+  width: 55vw;          /* leaves 20vw free on the right */
+  background: #fafafa;
+  border: 1px solid #ccc;
+  z-index: 10000;       /* BELOW floating windows */
+  box-sizing: border-box;
+}
+
+/* Chart header (non-draggable) */
+.chart-header {
+  background: var(--header-bg);
+  color: var(--header-text);
+  padding: 6px 8px;
+  font-weight: bold;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: default; /* not draggable */
+}
+
+.chart-title {
+  font-size: 13px;
+}
+
+.chart-btn {
+  cursor: pointer;
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--button-text);
+}
+
+.chart-btn:hover {
+  background: var(--button-hover-bg);
+}
+
+/* Chart content area */
+.chart-content {
+  background: var(--content-bg);
+  height: calc(100% - 30px); /* header height ~30px */
+  overflow: hidden;
+}
+
+/* Maximized chart */
+.chart-panel.maximized {
+  z-index: 40000; /* ABOVE floating windows */
+}
+
+/* ============================================================
+   FLOATING WINDOW FRAME
+   ============================================================ */
+.floating-panel {
+  position: absolute;
+  background: var(--window-bg);
+  border: 1px solid var(--window-border);
+  box-shadow: 2px 2px 8px var(--window-shadow);
+  z-index: 30000;
+  overflow: hidden;
+}
+
+/* ============================================================
+   WINDOW HEADER
+   ============================================================ */
+.floating-header {
+  background: var(--header-bg);
+  color: var(--header-text);
+  padding: 8px;
+  font-weight: bold;
+  cursor: move;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* ============================================================
+   RULES FOR MAXIMIZED FOLATING PANEL
+   ============================================================ */
+.floating-panel.maximized .floating-content {
+  display: block !important;
+  height: calc(100% - 40px); /* header height */
+  overflow: auto;
+}
+
+/* ============================================================
+   HEADER BUTTONS
+   ============================================================ */
+.header-btn {
+  cursor: pointer;
+  padding: 0 8px;
+  font-size: 16px;
+  color: var(--button-text);
+}
+
+.header-btn:hover {
+  background: var(--button-hover-bg);
+}
+
+/* ============================================================
+   CONTENT AREA
+   ============================================================ */
+.floating-content {
+  padding: 20px;
+  overflow: auto;
+}
+
+/* ============================================================
+   RESIZE HANDLE
+   ============================================================ */
+.resize-handle {
+  width: 14px;
+  height: 14px;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  cursor: se-resize;
+  background: transparent;
+}
+
+/* ============================================================
+   DEFAULT COLLAPSED STATE
+   ============================================================ */
+#strategy_panel,
+#optionchains_panel,
+#greeks_panel,
+#timet_panel,
+#stress_panel {
+  height: var(--collapsed-height);
+}
+
+#strategy_panel .floating-content,
+#optionchains_panel .floating-content,
+#greeks_panel .floating-content,
+#timet_panel .floating-content,
+#stress_panel .floating-content {
+  display: none;
+}
+
+/* ============================================================
+   MENU BAR
+   ============================================================ */
+.menu-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: #ddd;
+  border-bottom: 1px solid #aaa;
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  z-index: 60000;
+}
+
+.menu-item {
+  position: relative;
+  padding: 2px 12px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.menu-item:hover {
+  background: #ccc;
+}
+
+.menu-dropdown {
+  display: none;
+  position: absolute;
+  top: 20px;
+  left: 0;
+  background: white;
+  border: 1px solid #aaa;
+  box-shadow: 2px 2px 6px rgba(0,0,0,0.2);
+  z-index: 65000; /* ensure it stays above maximized chart */
+}
+
+.menu-item:hover .menu-dropdown {
+  display: block;
+}
+
+.menu-entry {
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu-entry:hover {
+  background: #eee;
+}
+
+/* ============================================================
+   MAIN AREA STACKING CONTEXT
+   ============================================================ */
+#main_area {
+  position: relative;
+  z-index: 50000;
+}
