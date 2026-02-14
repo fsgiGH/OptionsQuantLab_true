@@ -1,106 +1,88 @@
-## OPTIONS PRICING
+# pricing.R
+# Core pricing models
 
-price_option <- function(
-    option,
-    spot,
-    vol,
-    r,
-    q    = 0,
-    ttm,
-    model = "bs",
-    steps = 200
-) {
-  model <- match.arg(model, c("bs", "binomial"))
+#' Price an option
+#' @param instrument Option instrument
+#' @param spot Current spot price
+#' @param vol Volatility (numeric)
+#' @param r Risk-free rate
+#' @param q Dividend yield
+#' @param ttm Time to maturity in years
+#' @param model Pricing model: "bs" or "binomial"
+#' @param steps Number of steps for binomial
+price_option <- function(instrument, spot, vol, r, q, ttm,
+                         model = c("bs", "binomial"), steps = 200) {
+  model <- match.arg(model)
   
-  if (model == "bs") {
-    price_option_bs(option, spot, vol, r, q, ttm)
-  } else if (model == "binomial") {
-    price_option_binomial_crr(option, spot, vol, r, q, ttm, steps = steps)
+  if (!inherits(instrument, "option")) {
+    stop("instrument must be an option")
   }
+  
+  switch(model,
+         "bs" = price_option_bs(instrument, spot, vol, r, q, ttm),
+         "binomial" = price_option_binomial(instrument, spot, vol, r, q, ttm, steps)
+  )
 }
 
-# Dispatcher
-
-price_option_bs <- function(
-    option,
-    spot,
-    vol,
-    r,
-    q   = 0,
-    ttm
-) {
-  stopifnot(option$type == "option")
-  
-  if (option$style == "american") {
-    stop("Black–Scholes (bs) model does not support American options. Use model = 'binomial' instead.")
+price_option_bs <- function(instrument, spot, vol, r, q, ttm) {
+  if (instrument$style == "american") {
+    stop("Black-Scholes does not support American options. Use binomial model.")
   }
   
-  res <- RQuantLib::EuropeanOption(
-    type          = option$right,
-    underlying    = spot,
-    strike        = option$K,
+  result <- RQuantLib::EuropeanOption(
+    type = instrument$right,
+    underlying = spot,
+    strike = instrument$strike,
     dividendYield = q,
-    riskFreeRate  = r,
-    maturity      = ttm,
-    volatility    = vol
+    riskFreeRate = r,
+    maturity = ttm,
+    volatility = vol
   )
   
-  res$value
+  result$value
 }
 
-price_option_binomial_crr <- function(
-    option,
-    spot,
-    vol,
-    r,
-    q   = 0,
-    ttm,
-    steps = 200
-) {
-  stopifnot(option$type == "option")
+price_option_binomial <- function(instrument, spot, vol, r, q, ttm, steps = 200) {
+  K <- instrument$strike
+  right <- instrument$right
+  style <- instrument$style
   
-  K     <- option$K
-  right <- option$right
-  style <- option$style
-  
-  dt  <- ttm / steps
-  u   <- exp(vol * sqrt(dt))
-  d   <- 1 / u
+  dt <- ttm / steps
+  u <- exp(vol * sqrt(dt))
+  d <- 1 / u
   disc <- exp(-r * dt)
-  pu  <- (exp((r - q) * dt) - d) / (u - d)
-  pd  <- 1 - pu
+  pu <- (exp((r - q) * dt) - d) / (u - d)
+  pd <- 1 - pu
   
   # Asset prices at maturity
-  j       <- 0:steps
-  S_T     <- spot * u^j * d^(steps - j)
+  j <- 0:steps
+  S_T <- spot * u^j * d^(steps - j)
   
+  # Payoff at maturity
   if (right == "call") {
     V <- pmax(S_T - K, 0)
-  } else if (right == "put") {
-    V <- pmax(K - S_T, 0)
   } else {
-    stop("Unknown option right: ", right)
+    V <- pmax(K - S_T, 0)
   }
-  
-  american <- (style == "american")
   
   # Backward induction
   for (i in steps:1) {
     V <- disc * (pu * V[-1] + pd * V[-length(V)])
     
-    if (american) {
-      # Intrinsic at this time step
-      j       <- 0:(i - 1)
-      S_i     <- spot * u^j * d^((i - 1) - j)
+    if (style == "american") {
+      # Check early exercise
+      j <- 0:(i - 1)
+      S_i <- spot * u^j * d^((i - 1) - j)
+      
       if (right == "call") {
         intrinsic <- pmax(S_i - K, 0)
       } else {
         intrinsic <- pmax(K - S_i, 0)
       }
+      
       V <- pmax(V, intrinsic)
     }
   }
   
-  # V[1] is the price at the root
   V[1]
 }

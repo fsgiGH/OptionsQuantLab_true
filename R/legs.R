@@ -1,60 +1,76 @@
 # legs.R
-# Leg wrapper: instrument + quantity + long/short + payoff.
+# Position wrapper - quantity sign indicates long/short
 
-# -------------------------------
-# Leg constructor
-# -------------------------------
-
-
-make_leg <- function(
-    instrument,
-    quantity = 1,
-    side     = "long"  # "long" or "short"
-) {
-  if (!side %in% c("long", "short")) {
-    stop("side must be 'long' or 'short'")
+#' Create a trading leg
+#' @param instrument Instrument object
+#' @param quantity Numeric, positive = long, negative = short
+make_leg <- function(instrument, quantity = 1) {
+  if (!is.numeric(quantity) || length(quantity) != 1) {
+    stop("quantity must be a single number")
   }
   
-  list(
-    instrument = instrument,
-    quantity   = quantity,
-    side       = side
+  # Add validation that instrument is actually an instrument object
+  if (!inherits(instrument, "instrument")) {
+    stop("instrument must be an instrument object created by make_option(), make_underlying(), or make_cash()")
+  }
+  
+  structure(
+    list(
+      instrument = instrument,
+      quantity = quantity
+    ),
+    class = "leg"
   )
 }
 
-# -------------------------------
-# Generic leg payoff
-# -------------------------------
-
-payoff_leg_expiry <- function(S_T, leg) {
+#' Entry cost for a leg
+#' @param leg Leg object
+#' @param valuation_date Optional date for time-value adjustments
+entry_cost <- function(leg, valuation_date = NULL) {
   instr <- leg$instrument
+  entry_price <- instr$entry_price %||% 0
   
-  raw_payoff <- switch(
-    instr$type,
-    "underlying" = payoff_underlying(S_T, instr),
-    "option"     = payoff_option_expiry(S_T, instr),
-    "cash"       = payoff_cash(S_T, instr),
-    stop("Unknown instrument type: ", instr$type)
-  )
-  
-  sign <- if (leg$side == "long") 1 else -1
-  sign * leg$quantity * raw_payoff
+  # Could add time value of money here if entry_date stored
+  # For now, simple:
+  -leg$quantity * entry_price  # Negative = money out (long pays)
 }
 
-pnl_leg_expiry <- function(S_T, leg) {
+#' Current value of a leg
+value_leg <- function(leg, spot, r, q, valuation_date, 
+                      pricing_model, iv_surface, ...) {
   instr <- leg$instrument
   
-  payoff <- payoff_leg_expiry(S_T, leg)
+  if (is_expired(instr, valuation_date)) {
+    # Use payoff at expiry
+    value <- payoff.instrument(instr, spot)
+  } else {
+    # Use pricing model
+    ttm <- time_to_maturity(instr$expiry, valuation_date)
+    
+    # Get volatility from surface (now takes instrument directly)
+    vol <- iv_surface(instr, spot, valuation_date)
+    
+    value <- price_option(
+      instrument = instr,
+      spot = spot,
+      vol = vol,
+      r = r,
+      q = q,
+      ttm = ttm,
+      model = pricing_model,
+      ...
+    )
+  }
   
-  # premium per unit; default to 0 if missing
-  premium <- instr$premium %||% 0  # the %||% helper is in utils.R
-  
-  # cash flow at entry: long pays, short receives
-  entry_cf      <- -entry_cost_leg(leg)
-  
-  # P&L is payoff + entry cash flow (entry_cf is constant over S_T)
-  pnl <- payoff + entry_cf
-  
-  pnl
+  leg$quantity * value
 }
 
+#' PnL for a leg
+pnl_leg <- function(leg, spot, r, q, valuation_date,
+                    pricing_model, iv_surface, ...) {
+  current_value <- value_leg(leg, spot, r, q, valuation_date,
+                             pricing_model, iv_surface, ...)
+  cost <- entry_cost(leg, valuation_date)
+  
+  current_value + cost  # PnL = current_value - entry_cost
+}

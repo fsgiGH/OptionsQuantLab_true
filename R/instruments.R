@@ -1,36 +1,20 @@
 # instruments.R
-# Constructors and payoff functions for underlying, options, and cash instruments.
+# Pure instrument definitions - no trading context
 
-# -------------------------------
-# Underlying instrument
-# -------------------------------
-
-make_underlying <- function(symbol = "UNDERLYING", premium = 0) {
-  list(
-    type   = "underlying",
-    symbol = symbol,
-    premium = premium # price per unit at entry (if relevant)
-  )
-}
-
-payoff_underlying <- function(S_T, instrument) {
-  # S_T: numeric vector of prices at expiry
-  # instrument: output of make_underlying()
-  stopifnot(instrument$type == "underlying")
-  S_T #the payoff of an underlying is simply the S_T values
-}
-
-# -------------------------------
-# Option instrument (European)
-# -------------------------------
-
+#' Create an option instrument
+#' @param type "call" or "put"
+#' @param strike Strike price
+#' @param expiry Expiry date or time-to-expiry in years
+#' @param style "european" or "american"
+#' @param symbol Optional symbol
+#' @param entry_price Price paid/received at trade inception (optional)
 make_option <- function(
-    type,          # "call" or "put"
+    type,
     strike,
-    expiry,        # can be a Date or numeric (time to expiry)
+    expiry,
+    style = "european",
     symbol = "UNDERLYING",
-    premium = 0,  # option price per unit at entry
-    style = "european" # "european" or "american"
+    entry_price = NULL
 ) {
   if (!type %in% c("call", "put")) {
     stop("type must be 'call' or 'put'")
@@ -40,48 +24,92 @@ make_option <- function(
     stop("style must be 'european' or 'american'")
   }
   
-  list(
-    type   = "option",
-    right  = type,
-    K      = strike,
-    expiry = expiry,
-    symbol = symbol,
-    premium = premium,
-    style  = style
-  )
-}
-
-payoff_option_expiry <- function(S_T, instrument) {
-  # S_T: numeric vector of prices at expiry
-  # instrument: output of make_option()
-  stopifnot(instrument$type == "option")
-  
-  K     <- instrument$K
-  right <- instrument$right
-  
-  if (right == "call") {
-    p <- pmax(S_T - K, 0)
-  } else if (right == "put") {
-    p <- pmax(K - S_T, 0)
-  } else {
-    stop("Unknown option right: ", right)
+  # Validate expiry
+  if (!inherits(expiry, "Date") && !is.numeric(expiry)) {
+    stop("expiry must be Date or numeric (time in years)")
   }
   
-  p
-}
-
-# -------------------------------
-# Cash instrument
-# -------------------------------
-
-make_cash <- function(amount) {
-  list(
-    type   = "cash",
-    amount = amount
+  structure(
+    list(
+      type = "option",
+      right = type,
+      strike = strike,
+      expiry = expiry,
+      style = style,
+      symbol = symbol,
+      entry_price = entry_price  # Optional, for PnL calculations
+    ),
+    class = c("option", "instrument")
   )
 }
 
-payoff_cash <- function(S_T, instrument) {
-  # S_T present only for interface consistency; not used
+#' Create an underlying instrument
+make_underlying <- function(symbol = "UNDERLYING", entry_price = NULL) {
+  structure(
+    list(
+      type = "underlying",
+      symbol = symbol,
+      entry_price = entry_price
+    ),
+    class = c("underlying", "instrument")
+  )
+}
+
+#' Create a cash instrument
+make_cash <- function(amount) {
+  structure(
+    list(
+      type = "cash",
+      amount = amount
+    ),
+    class = c("cash", "instrument")
+  )
+}
+
+#' Check if instrument is expired
+#' @param instrument Instrument object
+#' @param valuation_date Date to check against
+is_expired <- function(instrument, valuation_date) {
+  if (!inherits(instrument$expiry, "Date")) {
+    return(FALSE)  # Numeric expiry handled in time-to-maturity
+  }
+  return(valuation_date >= instrument$expiry)
+}
+
+#' Calculate time to maturity in years
+#' @param instrument Instrument object
+#' @param valuation_date Date of valuation
+time_to_maturity <- function(instrument, valuation_date) {
+  if (is.numeric(instrument$expiry)) {
+    return(instrument$expiry)  # Already in years
+  }
+  
+  if (!inherits(valuation_date, "Date")) {
+    stop("valuation_date must be Date when expiry is Date")
+  }
+  
+  as.numeric(difftime(instrument$expiry, valuation_date, units = "days")) / 365
+}
+
+# Payoff functions (at expiry)
+payoff.instrument <- function(instrument, S_T) {
+  UseMethod("payoff.instrument")
+}
+
+payoff.instrument.option <- function(instrument, S_T) {
+  K <- instrument$strike
+  
+  if (instrument$right == "call") {
+    pmax(S_T - K, 0)
+  } else {
+    pmax(K - S_T, 0)
+  }
+}
+
+payoff.instrument.underlying <- function(instrument, S_T) {
+  S_T
+}
+
+payoff.instrument.cash <- function(instrument, S_T) {
   rep(instrument$amount, length(S_T))
 }

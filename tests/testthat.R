@@ -1,2 +1,4 @@
 library(testthat)
-library(PayoffEngine)
+
+# Run all tests
+test_check("OptionsQuantLab")
