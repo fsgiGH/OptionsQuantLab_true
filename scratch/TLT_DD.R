@@ -86,6 +86,32 @@ summary_t1$max_loss
 
 plot_pnl_at_plotly(pnl_t1)
 
+# Add this to your TLT_DD.R script to check
+
+# Calculate IV for each option from its market premium
+
+calculate_implied_vol <- function(option, S, r, q, style = "american") {
+  # Use your pricing model to back out IV
+  # This is a simplified version - you'd use a root-finder in practice
+  
+  # For now, let's see what IV would make the model match the premium
+  target_premium <- option$premium
+  
+  # Quick approximation (you'd use uniroot for precision)
+  iv_test <- seq(0.05, 0.50, by = 0.001)
+  
+  if(option$type == "call") {
+    prices <- sapply(iv_test, function(iv) {
+      # Call your pricing function here
+      # price_option(option, S, r, q, iv, style)
+    })
+  }
+  
+  # Find iv that gives price closest to target_premium
+}
+
+
+
 greeks_curve <- greeks_strategy_curve_at(
   strategy       = TLT_dd,
   S              = S_eval,
