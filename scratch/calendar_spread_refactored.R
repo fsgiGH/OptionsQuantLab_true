@@ -1,16 +1,6 @@
 # scratch/calendar_spread_refactored.R
 # Calendar spread example using refactored code
 
-# source("R/optionsquantlab.R")  # This now sets up project_root
-# 
-# # Now source everything relative to project root
-# source(file.path(project_root(), "R/instruments.R"))
-# source(file.path(project_root(), "R/legs.R"))
-# source(file.path(project_root(), "R/volatility.R"))
-# source(file.path(project_root(), "R/pricing.R"))
-# source(file.path(project_root(), "R/valuation.R"))
-# source(file.path(project_root(), "R/plotting.R"))
-
 # Market parameters
 spot <- 60
 r <- 0.01
@@ -103,3 +93,4 @@ max_pnl_flat <- max(pnl_flat$pnl)
 max_pnl_calendar <- max(pnl_calendar$pnl)
 cat("Max PnL (Flat IV):", max_pnl_flat, "\n")
 cat("Max PnL (Term Structure):", max_pnl_calendar, "\n")
+
