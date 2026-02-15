@@ -36,18 +36,28 @@ entry_cost <- function(leg, valuation_date = NULL) {
 }
 
 #' Current value of a leg
+#' Current value of a leg
+#' Current value of a leg
 value_leg <- function(leg, spot, r, q, valuation_date, 
                       pricing_model, iv_surface, ...) {
   instr <- leg$instrument
   
   if (is_expired(instr, valuation_date)) {
-    # Use payoff at expiry
     value <- payoff.instrument(instr, spot)
   } else {
-    # Use pricing model
-    ttm <- time_to_maturity(instr$expiry, valuation_date)
+    # Extract expiry
+    expiry_val <- instr$expiry
     
-    # Get volatility from surface (now takes instrument directly)
+    # BYPASS time_to_maturity COMPLETELY
+    if (is.numeric(expiry_val)) {
+      ttm <- pmax(expiry_val, 0)
+    } else if (inherits(expiry_val, "Date")) {
+      ttm <- as.numeric(difftime(expiry_val, valuation_date, units = "days")) / 365
+      ttm <- pmax(ttm, 0)
+    } else {
+      stop("expiry must be numeric or Date")
+    }
+    
     vol <- iv_surface(instr, spot, valuation_date)
     
     value <- price_option(
@@ -64,7 +74,6 @@ value_leg <- function(leg, spot, r, q, valuation_date,
   
   leg$quantity * value
 }
-
 #' PnL for a leg
 pnl_leg <- function(leg, spot, r, q, valuation_date,
                     pricing_model, iv_surface, ...) {

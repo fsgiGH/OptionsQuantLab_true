@@ -162,9 +162,25 @@ build_ST_analysis <- function(
 #' 
 #' # Numeric expiry (already in years)
 #' ttm <- time_to_maturity(1.5, as.Date("2025-01-01"))  # valuation_date ignored
+
 time_to_maturity <- function(expiry, valuation_date) {
+  cat("\n>>> INSIDE time_to_maturity <<<\n")
+  cat("expiry class:", class(expiry), "\n")
+  cat("expiry structure:\n")
+  str(expiry)
+  cat("\n")
+  cat("expiry value:", 
+      if(inherits(expiry, "Date")) as.character(expiry) else expiry, 
+      "\n")
+  cat("valuation_date:", as.character(valuation_date), "\n")
+  
+  # Force evaluation
+  force(expiry)
+  force(valuation_date)
+  
   # If expiry is numeric, it's already time in years
   if (is.numeric(expiry)) {
+    cat("expiry is numeric, returning:", expiry, "\n")
     return(pmax(expiry, 0))
   }
   
@@ -174,9 +190,11 @@ time_to_maturity <- function(expiry, valuation_date) {
       stop("valuation_date must be provided when expiry is Date")
     }
     ttm <- as.numeric(difftime(expiry, valuation_date, units = "days")) / 365
+    cat("expiry is Date, ttm:", ttm, "\n")
     return(pmax(ttm, 0))
   }
   
+  cat("expiry is neither numeric nor Date! Class:", class(expiry), "\n")
   stop("expiry must be either Date or numeric")
 }
 

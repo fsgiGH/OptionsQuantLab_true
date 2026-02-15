@@ -76,21 +76,6 @@ is_expired <- function(instrument, valuation_date) {
   return(valuation_date >= instrument$expiry)
 }
 
-#' Calculate time to maturity in years
-#' @param instrument Instrument object
-#' @param valuation_date Date of valuation
-time_to_maturity <- function(instrument, valuation_date) {
-  if (is.numeric(instrument$expiry)) {
-    return(instrument$expiry)  # Already in years
-  }
-  
-  if (!inherits(valuation_date, "Date")) {
-    stop("valuation_date must be Date when expiry is Date")
-  }
-  
-  as.numeric(difftime(instrument$expiry, valuation_date, units = "days")) / 365
-}
-
 # Payoff functions (at expiry)
 payoff.instrument <- function(instrument, S_T) {
   UseMethod("payoff.instrument")

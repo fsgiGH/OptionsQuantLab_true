@@ -1,5 +1,5 @@
 # scratch/TLT_DD.R
-# TLT Double Diagonal analysis
+# TLT Double Diagonal analysis with numeric expiry
 
 # Load required files
 source("R/optionsquantlab.R")
@@ -14,7 +14,8 @@ spot <- 89.23
 r <- 0.036
 q <- 0.00
 
-# Expiry dates
+# Use numeric expiry (time in years)
+# From 2026-03-20 to 2026-06-18 is about 0.246575 years
 expiry_short <- as.Date("2026-03-20")
 expiry_long <- as.Date("2026-06-18")
 
@@ -63,8 +64,9 @@ TLT_dd <- list(
   legs = list(leg1, leg2, leg3, leg4)
 )
 
-# Valuation date (at short expiry)
-valuation_date <- expiry_short
+# Valuation date - with numeric expiry, valuation_date is still needed 
+# for consistency but ttm is fixed in options
+valuation_date <- as.Date("2026-03-20")  # Still need this for time_to_maturity
 spot_range <- seq(70, 110, by = 1)
 
 # Case 1: Flat IV (all options same vol)
@@ -81,14 +83,19 @@ pnl_flat <- pnl_strategy_curve(
   steps = 200
 )
 
-# Case 2: Calendar IV (different vols for different expiries)
-iv_calendar <- make_iv_calendar(
-  expiry_short = expiry_short,
-  expiry_long = expiry_long,
-  iv_short = 0.22,      # Higher IV for short-dated
-  iv_long = 0.18,       # Lower IV for long-dated
-  skew_long = 0.05      # Small skew for long-dated options
-)
+# Case 2: Calendar IV - need to adapt for numeric expiry
+# For numeric expiry, we need a different approach
+# Let's create a custom IV function that uses ttm directly
+iv_calendar <- function(instrument, spot, valuation_date) {
+  ttm <- instrument$expiry
+  if (ttm == 0) {
+    return(0.22)  # Short-dated
+  } else {
+    # Long-dated with small skew based on moneyness
+    moneyness <- spot / instrument$strike
+    return(0.18 + 0.05 * (moneyness - 1))
+  }
+}
 
 pnl_calendar <- pnl_strategy_curve(
   strategy = TLT_dd,
@@ -123,35 +130,3 @@ legend("topright",
          "Calendar IV (22%/18%)"
        ),
        col = c("red", "blue"), lty = 1, lwd = 2)
-
-# Add text for key strikes
-text(86, min(pnl_flat$pnl), "86P", pos = 1, col = "darkgreen")
-text(89, min(pnl_flat$pnl), "ATM", pos = 1, col = "darkgreen")
-text(92, min(pnl_flat$pnl), "92C", pos = 1, col = "darkgreen")
-
-# Find peaks for flat IV
-flat_peaks <- which(diff(sign(diff(pnl_flat$pnl))) == -2) + 1
-if(length(flat_peaks) >= 2) {
-  cat("\nFlat IV peaks at:\n")
-  cat("  Left peak: spot =", pnl_flat$spot[flat_peaks[1]], 
-      ", PnL =", round(pnl_flat$pnl[flat_peaks[1]], 2), "\n")
-  cat("  Right peak: spot =", pnl_flat$spot[flat_peaks[2]], 
-      ", PnL =", round(pnl_flat$pnl[flat_peaks[2]], 2), "\n")
-  cat("  Symmetry: left dist =", 89 - pnl_flat$spot[flat_peaks[1]],
-      ", right dist =", pnl_flat$spot[flat_peaks[2]] - 89, "\n")
-}
-
-# Find peaks for calendar IV
-cal_peaks <- which(diff(sign(diff(pnl_calendar$pnl))) == -2) + 1
-if(length(cal_peaks) >= 2) {
-  cat("\nCalendar IV peaks at:\n")
-  cat("  Left peak: spot =", pnl_calendar$spot[cal_peaks[1]], 
-      ", PnL =", round(pnl_calendar$pnl[cal_peaks[1]], 2), "\n")
-  cat("  Right peak: spot =", pnl_calendar$spot[cal_peaks[2]], 
-      ", PnL =", round(pnl_calendar$pnl[cal_peaks[2]], 2), "\n")
-  cat("  Symmetry: left dist =", 89 - pnl_calendar$spot[cal_peaks[1]],
-      ", right dist =", pnl_calendar$spot[cal_peaks[2]] - 89, "\n")
-}
-
-# Return the PnL data invisibly
-invisible(list(flat = pnl_flat, calendar = pnl_calendar))
