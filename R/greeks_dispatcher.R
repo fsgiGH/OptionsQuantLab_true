@@ -1,6 +1,17 @@
-# dispatcher of greeks between the exact single-expiry greeks and the modeled
-# time-dependent greeks
+# greeks_dispatcher.R
+# Dispatcher between single-expiry and time-dependent Greeks
 
+#' General Greek calculator that dispatches to appropriate method
+#' 
+#' @param strategy Strategy object
+#' @param spot Spot price
+#' @param r Risk-free rate
+#' @param q Dividend yield
+#' @param valuation_date Optional valuation date (if NULL, uses single expiry)
+#' @param model Pricing model ("bs" or "binomial")
+#' @param steps Steps for binomial
+#' @param iv_surface Volatility surface function
+#' @return List with leg Greeks and totals
 greeks_strategy_general <- function(
     strategy,
     spot,
@@ -9,7 +20,7 @@ greeks_strategy_general <- function(
     valuation_date = NULL,
     model = "bs",
     steps = 200,
-    iv_model = NULL
+    iv_surface = NULL
 ) {
   # Extract expiries of option legs
   expiries <- sapply(strategy$legs, function(leg) {
@@ -19,21 +30,19 @@ greeks_strategy_general <- function(
   
   unique_exp <- unique(na.omit(expiries))
   
-  # CASE 1: All legs share the same expiry AND valuation_date is NULL
+  # CASE 1: All legs share the same expiry AND no valuation_date
   if (length(unique_exp) == 1 && is.null(valuation_date)) {
-    # Exact single-expiry Greeks
-    ttm <- time_to_maturity(unique_exp, Sys.Date())
+    # Single expiry Greeks - use flat IV from surface at ATM
+    ttm <- time_to_maturity(unique_exp[[1]], Sys.Date())
     
-    if (is.null(iv_model)) {
-      stop("For single-expiry Greeks, provide iv_model or vol.")
-    }
-    
-    vol_eff <- iv_model(strategy$legs[[1]], spot, Sys.Date())
+    # Get a representative volatility
+    rep_leg <- strategy$legs[[1]]
+    vol <- iv_surface(rep_leg$instrument, spot, Sys.Date())
     
     return(greeks_strategy(
       strategy = strategy,
       spot     = spot,
-      vol      = vol_eff,
+      vol      = vol,
       r        = r,
       q        = q,
       ttm      = ttm,
@@ -43,16 +52,16 @@ greeks_strategy_general <- function(
   }
   
   # CASE 2: Multi-expiry OR valuation_date provided
-  if (!is.null(valuation_date)) {
+  if (!is.null(valuation_date) || length(unique_exp) > 1) {
     return(greeks_strategy_at(
       strategy       = strategy,
       spot           = spot,
       r              = r,
       q              = q,
-      valuation_date = valuation_date,
+      valuation_date = valuation_date %||% Sys.Date(),
       model          = model,
       steps          = steps,
-      iv_model       = iv_model
+      iv_surface     = iv_surface
     ))
   }
   

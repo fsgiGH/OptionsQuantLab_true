@@ -67,3 +67,47 @@ pnl_strategy_curve <- function(strategy, spot_range, r, q, valuation_date,
     pnl = results
   )
 }
+
+#' Backtesting valuation using stored market IV
+#' 
+#' Values a strategy using the implied volatilities that were
+#' backed out from entry prices. Useful for "what if IV hadn't changed"
+#' scenarios.
+#' 
+#' @param strategy Strategy object with options containing market_iv
+#' @param spot_range Spot prices to evaluate
+#' @param r Risk-free rate
+#' @param q Dividend yield
+#' @param valuation_date Valuation date
+#' @param pricing_model Pricing model
+#' @param steps Steps for binomial
+#' @return PnL curve data frame
+#' @export
+pnl_strategy_backtest <- function(
+    strategy,
+    spot_range,
+    r,
+    q,
+    valuation_date,
+    pricing_model = "binomial",
+    steps = 200
+) {
+  # Create an IV surface that returns stored market IV
+  backtest_iv <- function(instrument, spot, date) {
+    instrument$market_iv %||% {
+      warning("No market_iv found for option, using 0.2")
+      0.2
+    }
+  }
+  
+  pnl_strategy_curve(
+    strategy = strategy,
+    spot_range = spot_range,
+    r = r,
+    q = q,
+    valuation_date = valuation_date,
+    pricing_model = pricing_model,
+    iv_surface = backtest_iv,
+    steps = steps
+  )
+}

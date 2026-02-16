@@ -90,9 +90,9 @@ greeks_leg <- function(
   if (instr$type == "option") {
     g <- greeks_option(instr, spot, vol, r, q, ttm, model = model, steps = steps)
   } else if (instr$type == "underlying") {
-    sign <- if (leg$side == "long") 1 else -1
+    # Underlying: delta = quantity, other Greeks = 0
     g <- list(
-      delta = sign * leg$quantity,
+      delta = leg$quantity,  # quantity already has sign
       gamma = 0,
       theta = 0,
       vega  = 0,
@@ -102,9 +102,8 @@ greeks_leg <- function(
     stop("Greeks not implemented for instrument type: ", instr$type)
   }
   
-  sign <- if (leg$side == "long") 1 else -1
-  
-  lapply(g, function(x) sign * leg$quantity * x)
+  # Apply quantity scaling (no separate sign needed)
+  lapply(g, function(x) leg$quantity * x)
 }
 
 

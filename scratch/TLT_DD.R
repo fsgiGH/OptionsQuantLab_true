@@ -25,7 +25,7 @@ call_short <- make_option(
   strike = 92,
   expiry = expiry_short,
   style = "american",
-  entry_price = 0.43
+  entry_price = 0.46
 )
 
 put_short <- make_option(
@@ -33,7 +33,7 @@ put_short <- make_option(
   strike = 86,
   expiry = expiry_short,
   style = "american",
-  entry_price = 0.29
+  entry_price = 0.20
 )
 
 call_long <- make_option(
@@ -41,7 +41,7 @@ call_long <- make_option(
   strike = 89,
   expiry = expiry_long,
   style = "american",
-  entry_price = 2.61
+  entry_price = 2.20
 )
 
 put_long <- make_option(
@@ -49,7 +49,7 @@ put_long <- make_option(
   strike = 89,
   expiry = expiry_long,
   style = "american",
-  entry_price = 2.50
+  entry_price = 2.80
 )
 
 # Create legs (quantity sign indicates direction)
@@ -118,15 +118,15 @@ plot(pnl_flat$spot, pnl_flat$pnl,
      type = "l", col = "red", lwd = 2,
      ylim = range(pnl_flat$pnl, pnl_calendar$pnl),
      main = "TLT Double Diagonal: Flat IV vs Calendar IV",
-     xlab = "Spot Price", ylab = "PnL")
-lines(pnl_calendar$spot, pnl_calendar$pnl, col = "blue", lwd = 2)
+      xlab = "Spot Price", ylab = "PnL")
+ lines(pnl_calendar$spot, pnl_calendar$pnl, col = "blue", lwd = 2)
 abline(h = 0, lty = 2, col = "gray")
 abline(v = c(86, 89, 92), lty = 3, col = "darkgreen")
 grid()
 
-legend("topright", 
-       legend = c(
-         paste("Flat IV (", 0.109, ")", sep=""),
-         "Calendar IV (22%/18%)"
-       ),
-       col = c("red", "blue"), lty = 1, lwd = 2)
+# legend("topright", 
+#        legend = c(
+#          paste("Flat IV (", 0.109, ")", sep=""),
+#          "Calendar IV (22%/18%)"
+#        ),
+#        col = c("red", "blue"), lty = 1, lwd = 2)

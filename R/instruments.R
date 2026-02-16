@@ -8,13 +8,15 @@
 #' @param style "european" or "american"
 #' @param symbol Optional symbol
 #' @param entry_price Price paid/received at trade inception (optional)
+#' @param market_iv Implied volatiltiy from market at entry
 make_option <- function(
     type,
     strike,
     expiry,
     style = "european",
     symbol = "UNDERLYING",
-    entry_price = NULL
+    entry_price = NULL,
+    market_iv = NULL 
 ) {
   if (!type %in% c("call", "put")) {
     stop("type must be 'call' or 'put'")
@@ -37,7 +39,8 @@ make_option <- function(
       expiry = expiry,
       style = style,
       symbol = symbol,
-      entry_price = entry_price  # Optional, for PnL calculations
+      entry_price = entry_price,
+      market_iv = market_iv #store market IV if provided
     ),
     class = c("option", "instrument")
   )
