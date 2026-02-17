@@ -51,9 +51,13 @@ analyze_strategy_full <- function(
   )
 }
 
+#' Analyze PnL curve from pnl_strategy_curve output
+#' @param pnl_at Output from pnl_strategy_curve (already in correct units)
+#' @return List with breakevens, max gain/loss
+#' @export
 analyze_strategy_at <- function(pnl_at) {
-  S   <- pnl_at$S
-  pnl <- pnl_at$total
+  S   <- pnl_at$spot
+  pnl <- pnl_at$pnl  # Already scaled by each instrument's multiplier
   
   # Max profit / loss on the grid
   max_gain_value <- max(pnl)
@@ -71,7 +75,6 @@ analyze_strategy_at <- function(pnl_at) {
       be_points <- c(be_points, S[i])
     } else if (P1 * P2 < 0) {
       S1 <- S[i]; S2 <- S[i + 1]
-      # linear interpolation for root
       S_be <- S1 + (0 - P1) * (S2 - S1) / (P2 - P1)
       be_points <- c(be_points, S_be)
     }
@@ -83,4 +86,3 @@ analyze_strategy_at <- function(pnl_at) {
     max_loss   = list(S = max_loss_S, value = max_loss_value)
   )
 }
-

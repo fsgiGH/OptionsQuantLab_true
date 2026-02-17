@@ -9,6 +9,7 @@
 #' @param symbol Optional symbol
 #' @param entry_price Price paid/received at trade inception (optional)
 #' @param market_iv Implied volatiltiy from market at entry
+#' @param multiplier the number of underlying shares controlled by an option, default = 100
 make_option <- function(
     type,
     strike,
@@ -16,7 +17,8 @@ make_option <- function(
     style = "european",
     symbol = "UNDERLYING",
     entry_price = NULL,
-    market_iv = NULL 
+    market_iv = NULL,
+    multiplier = 100
 ) {
   if (!type %in% c("call", "put")) {
     stop("type must be 'call' or 'put'")
@@ -40,7 +42,8 @@ make_option <- function(
       style = style,
       symbol = symbol,
       entry_price = entry_price,
-      market_iv = market_iv #store market IV if provided
+      market_iv = market_iv, #store market IV if provided
+      multiplier = multiplier
     ),
     class = c("option", "instrument")
   )

@@ -26,17 +26,31 @@ make_leg <- function(instrument, quantity = 1) {
 #' Entry cost for a leg
 #' @param leg Leg object
 #' @param valuation_date Optional date for time-value adjustments
+#' Entry cost for a leg
+#' @param leg Leg object
+#' @param valuation_date Optional date for time-value adjustments
 entry_cost <- function(leg, valuation_date = NULL) {
   instr <- leg$instrument
   entry_price <- instr$entry_price %||% 0
   
-  # Could add time value of money here if entry_date stored
-  # For now, simple:
-  -leg$quantity * entry_price  # Negative = money out (long pays)
+  # Base cost per share
+  cost_per_share <- -leg$quantity * entry_price  # Negative = money out (long pays)
+  
+  # Scale by multiplier if option
+  multiplier <- if (instr$type == "option") instr$multiplier else 1
+  
+  cost_per_share * multiplier
 }
 
-#' Current value of a leg
-#' Current value of a leg
+#' PnL for a leg
+pnl_leg <- function(leg, spot, r, q, valuation_date,
+                    pricing_model, iv_surface, ...) {
+  current_value <- value_leg(leg, spot, r, q, valuation_date,
+                             pricing_model, iv_surface, ...)
+  cost <- entry_cost(leg, valuation_date)
+  
+  current_value + cost  # Both already in dollars
+}
 #' Current value of a leg
 value_leg <- function(leg, spot, r, q, valuation_date, 
                       pricing_model, iv_surface, ...) {
@@ -45,19 +59,7 @@ value_leg <- function(leg, spot, r, q, valuation_date,
   if (is_expired(instr, valuation_date)) {
     value <- payoff.instrument(instr, spot)
   } else {
-    # Extract expiry
-    expiry_val <- instr$expiry
-    
-    # BYPASS time_to_maturity COMPLETELY
-    if (is.numeric(expiry_val)) {
-      ttm <- pmax(expiry_val, 0)
-    } else if (inherits(expiry_val, "Date")) {
-      ttm <- as.numeric(difftime(expiry_val, valuation_date, units = "days")) / 365
-      ttm <- pmax(ttm, 0)
-    } else {
-      stop("expiry must be numeric or Date")
-    }
-    
+    ttm <- time_to_maturity(instr$expiry, valuation_date)
     vol <- iv_surface(instr, spot, valuation_date)
     
     value <- price_option(
@@ -72,14 +74,7 @@ value_leg <- function(leg, spot, r, q, valuation_date,
     )
   }
   
-  leg$quantity * value
-}
-#' PnL for a leg
-pnl_leg <- function(leg, spot, r, q, valuation_date,
-                    pricing_model, iv_surface, ...) {
-  current_value <- value_leg(leg, spot, r, q, valuation_date,
-                             pricing_model, iv_surface, ...)
-  cost <- entry_cost(leg, valuation_date)
-  
-  current_value + cost  # PnL = current_value - entry_cost
+  # Scale by multiplier HERE
+  multiplier <- if (instr$type == "option") instr$multiplier else 1
+  leg$quantity * value * multiplier
 }

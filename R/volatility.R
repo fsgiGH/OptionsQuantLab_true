@@ -52,65 +52,83 @@ make_iv_from_market <- function(market_quotes) {
   }
 }
 
-# volatility.R - Add this section
-
 # ============================================================================
 # IMPLIED VOLATILITY CALCULATION
 # ============================================================================
 
-#' Calculate implied volatility from option price
-#' 
-#' Uses Brent's method to find the volatility that makes the model price
-#' match the target market price.
-#' 
-#' @param option Option instrument (without market_iv)
-#' @param spot Current spot price at entry
-#' @param r Risk-free rate
-#' @param q Dividend yield
-#' @param ttm Time to maturity in years
-#' @param target_price Market price of the option (usually entry_price)
-#' @param model Pricing model ("bs" or "binomial")
-#' @param steps Steps for binomial model
-#' @param tol Tolerance for root-finding
-#' @param max_iter Maximum iterations
-#' @return Implied volatility
+#' Set global RQuantLib pricing engine parameters
+#' @param engine Pricing engine ("CrankNicolson" or "BaroneAdesiWhaley")
+#' @param timeSteps Number of time steps for CrankNicolson
+#' @param gridPoints Number of grid points for CrankNicolson
 #' @export
-calculate_iv <- function(
-    option,
-    spot,
-    r,
-    q,
-    ttm,
-    target_price,
-    model = "binomial",
-    steps = 200,
-    tol = 1e-6,
-    max_iter = 100
-) {
-  # Objective function: price difference
-  price_diff <- function(vol) {
-    price_option(
-      instrument = option,
-      spot = spot,
-      vol = vol,
-      r = r,
-      q = q,
-      ttm = ttm,
-      model = model,
-      steps = steps
-    ) - target_price
-  }
-  
-  # Brent's method via uniroot
-  # Search bounds: 0.001% to 500% volatility
-  result <- uniroot(
-    price_diff,
-    interval = c(0.0001, 5.0),
-    tol = tol,
-    maxiter = max_iter
+set_rquantlib_params <- function(engine = "CrankNicolson", 
+                                 timeSteps = 150, 
+                                 gridPoints = 149) {
+  options(
+    rquantlib.engine = engine,
+    rquantlib.timeSteps = timeSteps,
+    rquantlib.gridPoints = gridPoints
   )
   
-  result$root
+  # For CrankNicolson, we need to set the parameters differently
+  if (engine == "CrankNicolson") {
+    # There's no direct setCrankNicolsonParameters export
+    # Instead, we'll handle this in the pricing functions
+    # For now, just store the parameters
+    options(
+      rquantlib.cranknicolson.timeSteps = timeSteps,
+      rquantlib.cranknicolson.gridPoints = gridPoints
+    )
+  }
+  
+  invisible()
+}
+
+# Initialize with defaults
+set_rquantlib_params()
+
+#' Calculate implied volatility (simplified user interface)
+#' @param option Option instrument
+#' @param spot Current spot price
+#' @param r Risk-free rate
+#' @param q Dividend yield
+#' @param valuation_date Entry date
+#' @return Implied volatility
+#' @export
+calculate_iv <- function(option, spot, r, q, valuation_date) {
+  if (is.null(option$entry_price)) {
+    stop("Option must have entry_price to calculate implied volatility")
+  }
+  
+  ttm <- time_to_maturity(option$expiry, valuation_date)
+  
+  if (option$style == "european") {
+    result <- RQuantLib::EuropeanOptionImpliedVolatility(
+      type = option$right,
+      value = option$entry_price,
+      underlying = spot,
+      strike = option$strike,
+      dividendYield = q,
+      riskFreeRate = r,
+      maturity = ttm,
+      volatility = 0.2
+    )
+    return(result)
+    
+  } else {
+    # American option - uses engine params from set_rquantlib_params()
+    result <- RQuantLib::AmericanOptionImpliedVolatility(
+      type = option$right,
+      value = option$entry_price,
+      underlying = spot,
+      strike = option$strike,
+      dividendYield = q,
+      riskFreeRate = r,
+      maturity = ttm,
+      volatility = 0.2
+    )
+    return(result)
+  }
 }
 
 #' Add market IV to an option object
@@ -157,27 +175,17 @@ add_market_iv <- function(
   option
 }
 
-#' Batch add market IV to multiple options
-#' 
+#' Add market IV to multiple options (batch version)
 #' @param options List of option instruments
 #' @param spot Spot price at entry
 #' @param r Risk-free rate
 #' @param q Dividend yield
 #' @param valuation_date Entry date
-#' @param model Pricing model
-#' @param steps Steps for binomial
 #' @return List of options with market_iv added
 #' @export
-add_market_iv_batch <- function(
-    options,
-    spot,
-    r,
-    q,
-    valuation_date,
-    model = "binomial",
-    steps = 200
-) {
+add_market_iv_batch <- function(options, spot, r, q, valuation_date) {
   lapply(options, function(opt) {
-    add_market_iv(opt, spot, r, q, valuation_date, model, steps)
+    opt$market_iv <- calculate_iv(opt, spot, r, q, valuation_date)
+    opt
   })
 }

@@ -170,7 +170,6 @@ time_to_maturity <- function(expiry, valuation_date) {
   
   # If expiry is numeric, it's already time in years
   if (is.numeric(expiry)) {
-    cat("expiry is numeric, returning:", expiry, "\n")
     return(pmax(expiry, 0))
   }
   
@@ -180,11 +179,8 @@ time_to_maturity <- function(expiry, valuation_date) {
       stop("valuation_date must be provided when expiry is Date")
     }
     ttm <- as.numeric(difftime(expiry, valuation_date, units = "days")) / 365
-    cat("expiry is Date, ttm:", ttm, "\n")
     return(pmax(ttm, 0))
   }
-  
-  cat("expiry is neither numeric nor Date! Class:", class(expiry), "\n")
   stop("expiry must be either Date or numeric")
 }
 
