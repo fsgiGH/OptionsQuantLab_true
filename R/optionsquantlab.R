@@ -217,3 +217,132 @@ optionsquantlab_options <- function(...) {
   options(optionsquantlab = combined)
   invisible(combined)
 }
+
+# ============================================================================
+# COMMISSION STRUCTURE
+# ============================================================================
+
+#' Set commission structure for PnL calculations
+#' @param per_contract Commission per contract per leg (default 0.65)
+#' @param per_trade Minimum commission per trade (default 1.30)
+#' @param round_trip If TRUE, commission applied both entry and exit
+#' @export
+set_commissions <- function(per_contract = 0.65, per_trade = 1.30, round_trip = TRUE) {
+  options(
+    optionsquantlab.commissions = list(
+      per_contract = per_contract,
+      per_trade = per_trade,
+      round_trip = round_trip
+    )
+  )
+  invisible()
+}
+
+#' Get current commission structure
+#' @export
+get_commissions <- function() {
+  getOption("optionsquantlab.commissions", 
+            list(per_contract = 0.65, per_trade = 1.30, round_trip = TRUE))
+}
+
+# Initialize with defaults
+set_commissions()
+
+#' Generate complete project snapshot including directory structure and file contents
+#' @param include_files Logical, whether to include file contents
+#' @param include_tree Logical, whether to include directory tree
+#' @param max_file_size Maximum file size to include in bytes (default 50KB)
+#' @param exclude_dirs Directories to exclude (default c(".git", ".Rproj.user", "gui", "ibkr_service", "__pycache__"))
+#' @export
+project_snapshot <- function(include_files = TRUE, include_tree = TRUE, 
+                             max_file_size = 50000,
+                             exclude_dirs = c(".git", ".Rproj.user", "gui", "ibkr_service", "__pycache__")) {
+  
+  cat("\n", paste(rep("=", 80), collapse = ""), "\n")
+  cat("OPTIONSQUANTLAB PROJECT SNAPSHOT\n")
+  cat("Generated:", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n")
+  cat(paste(rep("=", 80), collapse = ""), "\n\n")
+  
+  # === DIRECTORY TREE ===
+  if (include_tree) {
+    cat("📁 DIRECTORY STRUCTURE (source files only)\n")
+    cat(paste(rep("-", 60), collapse = ""), "\n")
+    
+    # Get all directories, excluding hidden and specified ones
+    all_dirs <- list.dirs(".", recursive = TRUE, full.names = FALSE)
+    
+    # Filter out excluded directories
+    keep <- !sapply(all_dirs, function(d) {
+      any(sapply(exclude_dirs, function(ex) grepl(paste0("^", ex, "|/", ex, "/"), d)))
+    })
+    dirs <- all_dirs[keep]
+    dirs <- dirs[dirs != "." & dirs != ""]
+    
+    # Build tree for kept directories
+    for (d in sort(dirs)) {
+      level <- length(strsplit(d, "/|\\\\")[[1]])
+      indent <- paste(rep("  ", level), collapse = "")
+      cat(sprintf("%s📂 %s/\n", indent, basename(d)))
+    }
+    
+    # List all R/Rmd files in kept directories
+    files <- list.files(".", pattern = "\\.R$|\\.Rmd$|\\.md$", 
+                        recursive = TRUE, full.names = FALSE)
+    
+    # Filter files
+    keep_files <- !sapply(files, function(f) {
+      any(sapply(exclude_dirs, function(ex) grepl(paste0("^", ex, "|/", ex, "/"), f)))
+    })
+    files <- files[keep_files]
+    
+    for (f in sort(files)) {
+      parts <- strsplit(f, "/|\\\\")[[1]]
+      level <- length(parts) - 1
+      indent <- paste(rep("  ", level + 1), collapse = "")
+      cat(sprintf("%s📄 %s\n", indent, parts[length(parts)]))
+    }
+    cat("\n")
+  }
+  
+  # === FILE CONTENTS ===
+  if (include_files) {
+    cat("📄 FILE CONTENTS\n")
+    cat(paste(rep("-", 60), collapse = ""), "\n")
+    
+    # Focus on important directories
+    target_patterns <- c("^R/", "^scratch/", "^tests/testthat/")
+    
+    for (pattern in target_patterns) {
+      files <- list.files(".", pattern = pattern, 
+                          recursive = TRUE, full.names = TRUE)
+      files <- grep("\\.R$|\\.Rmd$", files, value = TRUE)
+      
+      # Filter out any files in excluded directories
+      files <- files[!sapply(files, function(f) {
+        any(sapply(exclude_dirs, function(ex) grepl(paste0("/", ex, "/"), f)))
+      })]
+      
+      for (f in sort(files)) {
+        file_size <- file.size(f)
+        if (file_size > max_file_size) {
+          cat(sprintf("\n📄 %s (SKIPPED: %d bytes > %d)\n", 
+                      f, file_size, max_file_size))
+          next
+        }
+        
+        cat("\n", paste(rep("=", 60), collapse = ""), "\n")
+        cat("FILE:", f, "\n")
+        cat(paste(rep("-", 60), collapse = ""), "\n")
+        
+        content <- readLines(f, warn = FALSE)
+        numbered <- sprintf("%3d: %s", seq_along(content), content)
+        cat(paste(numbered, collapse = "\n"))
+        cat("\n")
+      }
+    }
+  }
+  
+  cat("\n", paste(rep("=", 80), collapse = ""), "\n")
+  cat("END OF SNAPSHOT\n")
+  cat(paste(rep("=", 80), collapse = ""), "\n")
+}
