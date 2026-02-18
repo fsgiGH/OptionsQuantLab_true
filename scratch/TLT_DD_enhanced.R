@@ -1,6 +1,6 @@
 # scratch/TLT_DD_enhanced.R
 # TLT Double Diagonal with multiple volatility models for comparison
-# Uses RQuantLib Crank-Nicolson for American options
+# All analysis now uses library functions from analysis.R
 
 # Load required files
 source("R/optionsquantlab.R")
@@ -9,6 +9,8 @@ source("R/legs.R")
 source("R/volatility.R")
 source("R/pricing.R")
 source("R/valuation.R")
+source("R/analysis.R")  # Now using analyze_strategy_at for all metrics
+source("R/plotting.R")
 
 # ============================================================================
 # MARKET DATA (from ToS)
@@ -71,32 +73,20 @@ put_long <- make_option(
 )
 
 # ============================================================================
-# CALCULATE IMPLIED VOLATILITIES FROM MARKET PRICES (using RQuantLib)
+# CALCULATE IMPLIED VOLATILITIES FROM MARKET PRICES
 # ============================================================================
 cat("\n=== CALCULATING IMPLIED VOLATILITIES ===\n")
 
-ttm_short <- time_to_maturity(expiry_short, current_date)
-ttm_long <- time_to_maturity(expiry_long, current_date)
-
-# Optional: change engine parameters if desired
-# set_rquantlib_params(engine = "CrankNicolson", timeSteps = 200, gridPoints = 199)
-
-options_list <- list(call_short, put_short, call_long, put_long)
-options_with_iv <- add_market_iv_batch(options_list, spot, r, q, current_date)
-call_short <- options_with_iv[[1]]
-put_short <- options_with_iv[[2]]
-call_long <- options_with_iv[[3]]
-put_long <- options_with_iv[[4]]
+# Calculate IVs and store in option objects
+call_short$market_iv <- calculate_iv(call_short, spot, r, q, current_date)
+put_short$market_iv <- calculate_iv(put_short, spot, r, q, current_date)
+call_long$market_iv <- calculate_iv(call_long, spot, r, q, current_date)
+put_long$market_iv <- calculate_iv(put_long, spot, r, q, current_date)
 
 cat(sprintf("Short call (92): IV = %.2f%%\n", call_short$market_iv * 100))
 cat(sprintf("Short put  (86): IV = %.2f%%\n", put_short$market_iv * 100))
 cat(sprintf("Long call  (89): IV = %.2f%%\n", call_long$market_iv * 100))
 cat(sprintf("Long put   (89): IV = %.2f%%\n", put_long$market_iv * 100))
-
-iv_call_short <- call_short$market_iv
-iv_put_short <- put_short$market_iv
-iv_call_long <- call_long$market_iv
-iv_put_long <- put_long$market_iv
 
 # ============================================================================
 # CREATE LEGS AND STRATEGY
@@ -124,9 +114,9 @@ iv_market <- function(instrument, spot, date) {
 }
 
 # Model 3: Term structure + skew (using calculated IVs)
-short_iv_mean <- (iv_call_short + iv_put_short) / 2
-long_iv_mean <- (iv_call_long + iv_put_long) / 2
-skew_factor <- (iv_call_long - iv_put_long) / 2
+short_iv_mean <- (call_short$market_iv + put_short$market_iv) / 2
+long_iv_mean <- (call_long$market_iv + put_long$market_iv) / 2
+skew_factor <- (call_long$market_iv - put_long$market_iv) / 2
 
 iv_calendar <- make_iv_calendar(
   expiry_short = expiry_short,
@@ -180,143 +170,98 @@ print(head(pnl_flat$pnl, 5))
 cat("Option multiplier:", call_short$multiplier, "\n\n")
 
 # ============================================================================
-# PEAK DETECTION FUNCTION
+# ANALYZE EACH MODEL USING LIBRARY FUNCTIONS
 # ============================================================================
-find_peaks <- function(x, y) {
-  peaks <- which(diff(sign(diff(y))) == -2) + 1
-  data.frame(spot = x[peaks], pnl = y[peaks])
+cat("\n=== ANALYZING STRATEGIES ===\n")
+
+# Calculate average IV for probability calculations
+avg_iv <- (call_short$market_iv + put_short$market_iv + 
+             call_long$market_iv + put_long$market_iv) / 4
+ttm_to_short <- time_to_maturity(expiry_short, current_date)
+
+# Analyze each model with multiplier = 100
+analysis_flat <- analyze_strategy_at(
+  pnl_at = pnl_flat,
+  spot = spot,
+  r = r,
+  q = q,
+  ttm = ttm_to_short,
+  iv = avg_iv,
+  multiplier = 100
+)
+
+analysis_market <- analyze_strategy_at(
+  pnl_at = pnl_market,
+  spot = spot,
+  r = r,
+  q = q,
+  ttm = ttm_to_short,
+  iv = avg_iv,
+  multiplier = 100
+)
+
+analysis_calendar <- analyze_strategy_at(
+  pnl_at = pnl_calendar,
+  spot = spot,
+  r = r,
+  q = q,
+  ttm = ttm_to_short,
+  iv = avg_iv,
+  multiplier = 100
+)
+
+# ============================================================================
+# DISPLAY RESULTS
+# ============================================================================
+cat("\n=== BREAKEVEN ANALYSIS ===\n")
+cat("Flat IV breakevens:", paste(round(analysis_flat$breakevens, 2), collapse=", "), "\n")
+cat("Market IV breakevens:", paste(round(analysis_market$breakevens, 2), collapse=", "), "\n")
+cat("Calendar IV breakevens:", paste(round(analysis_calendar$breakevens, 2), collapse=", "), "\n\n")
+
+cat("\n=== PROBABILITY OF PROFIT ===\n")
+cat(sprintf("Flat IV POP: %.1f%%\n", analysis_flat$pop * 100))
+cat(sprintf("Market IV POP: %.1f%%\n", analysis_market$pop * 100))
+cat(sprintf("Calendar IV POP: %.1f%%\n", analysis_calendar$pop * 100))
+
+cat("\n=== BREAKEVEN PROBABILITIES ===\n")
+if(length(analysis_market$breakevens) > 0) {
+  cat("Market IV:\n")
+  for(i in seq_along(analysis_market$breakevens)) {
+    cat(sprintf("  S ≤ %.2f: %.1f%%\n", 
+                analysis_market$breakevens[i], 
+                analysis_market$breakeven_probabilities[i] * 100))
+  }
 }
 
-# ============================================================================
-# DETAILED OPTION VALUES AT KEY SPOT PRICES
-# ============================================================================
-cat("\n=== DETAILED OPTION VALUES AT KEY SPOT PRICES ===\n")
-
-key_spots <- c(70, 86, 89, 92, 110)
-for (s in key_spots) {
-  cat(sprintf("\n----- SPOT = %.0f -----\n", s))
-  
-  # Calculate each option's value at this spot
-  val_call_short <- value_leg(leg1, spot = s, r = r, q = q,
-                              valuation_date = valuation_date,
-                              pricing_model = "american",
-                              iv_surface = iv_market)
-  
-  val_put_short <- value_leg(leg2, spot = s, r = r, q = q,
-                             valuation_date = valuation_date,
-                             pricing_model = "american",
-                             iv_surface = iv_market)
-  
-  val_call_long <- value_leg(leg3, spot = s, r = r, q = q,
-                             valuation_date = valuation_date,
-                             pricing_model = "american",
-                             iv_surface = iv_market)
-  
-  val_put_long <- value_leg(leg4, spot = s, r = r, q = q,
-                            valuation_date = valuation_date,
-                            pricing_model = "american",
-                            iv_surface = iv_market)
-  
-  cat(sprintf("Short call (92): $%.2f\n", val_call_short))
-  cat(sprintf("Short put  (86): $%.2f\n", val_put_short))
-  cat(sprintf("Long call  (89): $%.2f\n", val_call_long))
-  cat(sprintf("Long put   (89): $%.2f\n", val_put_long))
-  
-  # Calculate entry costs
-  cost1 <- entry_cost(leg1)
-  cost2 <- entry_cost(leg2)
-  cost3 <- entry_cost(leg3)
-  cost4 <- entry_cost(leg4)
-  
-  cat(sprintf("\nEntry costs:\n"))
-  cat(sprintf("Short call (92): $%.2f\n", cost1))
-  cat(sprintf("Short put  (86): $%.2f\n", cost2))
-  cat(sprintf("Long call  (89): $%.2f\n", cost3))
-  cat(sprintf("Long put   (89): $%.2f\n", cost4))
-  cat(sprintf("Total debit: $%.2f\n", sum(cost1, cost2, cost3, cost4)))
-  
-  # Calculate leg PnLs
-  pnl1 <- pnl_leg(leg1, spot = s, r = r, q = q,
-                  valuation_date = valuation_date,
-                  pricing_model = "american",
-                  iv_surface = iv_market)
-  
-  pnl2 <- pnl_leg(leg2, spot = s, r = r, q = q,
-                  valuation_date = valuation_date,
-                  pricing_model = "american",
-                  iv_surface = iv_market)
-  
-  pnl3 <- pnl_leg(leg3, spot = s, r = r, q = q,
-                  valuation_date = valuation_date,
-                  pricing_model = "american",
-                  iv_surface = iv_market)
-  
-  pnl4 <- pnl_leg(leg4, spot = s, r = r, q = q,
-                  valuation_date = valuation_date,
-                  pricing_model = "american",
-                  iv_surface = iv_market)
-  
-  cat(sprintf("\nLeg PnL:\n"))
-  cat(sprintf("Leg 1 (short call 92): $%.2f\n", pnl1))
-  cat(sprintf("Leg 2 (short put 86):  $%.2f\n", pnl2))
-  cat(sprintf("Leg 3 (long call 89):  $%.2f\n", pnl3))
-  cat(sprintf("Leg 4 (long put 89):   $%.2f\n", pnl4))
-  cat(sprintf("TOTAL PnL: $%.2f\n", sum(pnl1, pnl2, pnl3, pnl4)))
-}
-
-# ============================================================================
-# PEAK SYMMETRY ANALYSIS
-# ============================================================================
-cat("\n=== PEAK SYMMETRY ANALYSIS (PER CONTRACT) ===\n")
-cat("ATM strike: 89\n\n")
-
-peaks_market <- find_peaks(pnl_market$spot, pnl_market$pnl)
-
-if(nrow(peaks_market) >= 2) {
-  cat("MARKET IV MODEL:\n")
-  cat(sprintf("  Left peak:  spot = %.1f, PnL = $%.2f (dist = %.1f)\n", 
-              peaks_market$spot[1], peaks_market$pnl[1], 
-              89 - peaks_market$spot[1]))
-  cat(sprintf("  Right peak: spot = %.1f, PnL = $%.2f (dist = %.1f)\n", 
-              peaks_market$spot[2], peaks_market$pnl[2], 
-              peaks_market$spot[2] - 89))
-}
-
-# ============================================================================
-# MAX PROFIT/LOSS ANALYSIS
-# ============================================================================
 cat("\n=== MAX PROFIT/LOSS ANALYSIS (PER CONTRACT) ===\n")
+cat(sprintf("Flat IV:\n  Max Gain: $%.2f at spot %.1f\n  Max Loss: $%.2f at spot %.1f\n",
+            analysis_flat$max_gain$value, analysis_flat$max_gain$S,
+            analysis_flat$max_loss$value, analysis_flat$max_loss$S))
 
-analyze_pnl <- function(pnl_data, model_name) {
-  max_gain <- max(pnl_data$pnl)
-  max_loss <- min(pnl_data$pnl)
-  cat(sprintf("%s:\n", model_name))
-  cat(sprintf("  Max Gain: $%.2f at spot %.1f\n", 
-              max_gain, pnl_data$spot[which.max(pnl_data$pnl)]))
-  cat(sprintf("  Max Loss: $%.2f at spot %.1f\n", 
-              max_loss, pnl_data$spot[which.min(pnl_data$pnl)]))
-}
+cat(sprintf("\nMarket IV:\n  Max Gain: $%.2f at spot %.1f\n  Max Loss: $%.2f at spot %.1f\n",
+            analysis_market$max_gain$value, analysis_market$max_gain$S,
+            analysis_market$max_loss$value, analysis_market$max_loss$S))
 
-analyze_pnl(pnl_flat, "Flat IV")
-analyze_pnl(pnl_market, "Market IV")
-analyze_pnl(pnl_calendar, "Calendar IV")
+cat(sprintf("\nCalendar IV:\n  Max Gain: $%.2f at spot %.1f\n  Max Loss: $%.2f at spot %.1f\n",
+            analysis_calendar$max_gain$value, analysis_calendar$max_gain$S,
+            analysis_calendar$max_loss$value, analysis_calendar$max_loss$S))
 
 # ============================================================================
 # VISUALIZATION
 # ============================================================================
 # Plot all three models for comparison
-plot(pnl_flat$spot, pnl_flat$pnl, 
+plot(pnl_flat$spot, pnl_flat$pnl * 100, 
      type = "l", col = "gray", lwd = 2, lty = 2,
-     ylim = range(pnl_flat$pnl, pnl_market$pnl, pnl_calendar$pnl),
+     ylim = range(c(pnl_flat$pnl * 100, pnl_market$pnl * 100, pnl_calendar$pnl * 100)),
      main = "TLT Double Diagonal: Three Volatility Models ($)",
      xlab = "Spot Price at Short Expiry", ylab = "PnL ($)")
-lines(pnl_market$spot, pnl_market$pnl, col = "blue", lwd = 2)
-lines(pnl_calendar$spot, pnl_calendar$pnl, col = "red", lwd = 2)
+lines(pnl_market$spot, pnl_market$pnl * 100, col = "blue", lwd = 2)
+lines(pnl_calendar$spot, pnl_calendar$pnl * 100, col = "red", lwd = 2)
 abline(h = 0, lty = 1, col = "black", lwd = 0.5)
 abline(v = c(86, 89, 92), lty = 3, col = "darkgreen")
 grid()
 
-legend("bottomleft", 
+legend("bottomright", 
        legend = c(
          "Flat IV (10.9%)",
          "Market IV (from premiums)",
@@ -329,12 +274,6 @@ legend("bottomleft",
        bg = "white",
        box.lty = 0)
 
-# Add peak markers
-if(nrow(peaks_market) >= 2) {
-  points(peaks_market$spot[1], peaks_market$pnl[1], col = "blue", pch = 19, cex = 1.5)
-  points(peaks_market$spot[2], peaks_market$pnl[2], col = "blue", pch = 19, cex = 1.5)
-}
-
 # ============================================================================
 # RETURN RESULTS INVISIBLY
 # ============================================================================
@@ -342,11 +281,15 @@ invisible(list(
   flat = pnl_flat,
   market = pnl_market,
   calendar = pnl_calendar,
-  peaks = list(market = peaks_market),
+  analysis = list(
+    flat = analysis_flat,
+    market = analysis_market,
+    calendar = analysis_calendar
+  ),
   ivs = list(
-    call_short = iv_call_short,
-    put_short = iv_put_short,
-    call_long = iv_call_long,
-    put_long = iv_put_long
+    call_short = call_short$market_iv,
+    put_short = put_short$market_iv,
+    call_long = call_long$market_iv,
+    put_long = put_long$market_iv
   )
 ))

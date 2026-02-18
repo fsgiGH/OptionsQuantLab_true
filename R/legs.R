@@ -100,3 +100,31 @@ pnl_leg <- function(leg, spot, r, q, valuation_date,
   # Total PnL = current_value + entry_cost - exit_commission
   current_value + cost - exit_commission
 }
+
+#' Current value of a leg
+value_leg <- function(leg, spot, r, q, valuation_date, 
+                      pricing_model, iv_surface, ...) {
+  instr <- leg$instrument
+  
+  if (is_expired(instr, valuation_date)) {
+    value <- payoff.instrument(instr, spot)
+  } else {
+    ttm <- time_to_maturity(instr$expiry, valuation_date)
+    vol <- iv_surface(instr, spot, valuation_date)
+    
+    value <- price_option(
+      instrument = instr,
+      spot = spot,
+      vol = vol,
+      r = r,
+      q = q,
+      ttm = ttm,
+      model = pricing_model,
+      ...
+    )
+  }
+  
+  # Scale by multiplier
+  multiplier <- if (instr$type == "option") instr$multiplier else 1
+  leg$quantity * value * multiplier
+}
