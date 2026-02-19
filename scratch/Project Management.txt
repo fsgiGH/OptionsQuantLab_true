@@ -3,14 +3,16 @@ OptionsQuantLab project
 0. Move, rename, create good git repository
 1. Review of current functionality and a gap/logical hitch to be solved (asymmetrical payoff charts <- implied volatility)?
 2. Consolidation of current algorithms
+   2. Consolidation of current algorithms
    2.1 Implied volatility
-      2.1.1 Implement IV back-calculation
-      2.1.2 Enhance the IV functions to use real market data
-      2.1.3 Check the symmetry of the double diagonal curve
-      2.1.4 Improve the analyze functions for calculating PoP and convexity
+      2.1.1 Implement IV back-calculation ✓
+      2.1.2 Enhance the IV functions to use real market data ✓
+      2.1.3 Check the symmetry of the double diagonal curve ✓
+      2.1.4 Improve the analyze functions for calculating PoP and convexity ← CURRENT
       2.1.5 Check that in the double diagonal payoff gives correct $ amounts
-            (max profit, max loss)
-      2.1.6 discussion about the graphical devices to be inserted in the library
+   2.2 Discussion about graphical devices
+      
+3. IBKR integration (next phase after 2.1 complete)
       
 3. IBKR integration
    3.1 implement it
