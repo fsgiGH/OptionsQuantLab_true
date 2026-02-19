@@ -87,6 +87,10 @@ set_rquantlib_params <- function(engine = "CrankNicolson",
 # Initialize with defaults
 set_rquantlib_params()
 
+# R/volatility.R
+
+# R/volatility.R (from your actual codebase)
+
 #' Calculate implied volatility (simplified user interface)
 #' @param option Option instrument
 #' @param spot Current spot price
@@ -140,8 +144,8 @@ calculate_iv <- function(option, spot, r, q, valuation_date) {
 #' @param r Risk-free rate
 #' @param q Dividend yield
 #' @param valuation_date Entry date
-#' @param model Pricing model
-#' @param steps Steps for binomial
+#' @param model Deprecated. Kept for backward compatibility.
+#' @param steps Deprecated. Kept for backward compatibility.
 #' @return Option with market_iv field added
 #' @export
 add_market_iv <- function(
@@ -153,21 +157,20 @@ add_market_iv <- function(
     model = "binomial",
     steps = 200
 ) {
+  if (!missing(model) || !missing(steps)) {
+    warning("The 'model' and 'steps' parameters are deprecated and ignored.")
+  }
+  
   if (is.null(option$entry_price)) {
     stop("Option must have entry_price to calculate implied volatility")
   }
-  
-  ttm <- time_to_maturity(option$expiry, valuation_date)
   
   iv <- calculate_iv(
     option = option,
     spot = spot,
     r = r,
     q = q,
-    ttm = ttm,
-    target_price = option$entry_price,
-    model = model,
-    steps = steps
+    valuation_date = valuation_date
   )
   
   # Add market_iv to option

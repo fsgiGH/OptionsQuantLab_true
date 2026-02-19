@@ -1,7 +1,7 @@
-# valuation.R
+# R/valuation.R
 # Strategy valuation at any point in time
 
-#' Value a complete strategy
+#' Value a complete strategy (in dollars)
 value_strategy <- function(strategy, spot, r, q, valuation_date,
                            pricing_model = "bs", iv_surface, steps = 200) {
   leg_values <- sapply(strategy$legs, function(leg) {
@@ -23,7 +23,7 @@ value_strategy <- function(strategy, spot, r, q, valuation_date,
   )
 }
 
-#' PnL of a strategy
+#' PnL of a strategy (in dollars)
 pnl_strategy <- function(strategy, spot, r, q, valuation_date,
                          pricing_model = "bs", iv_surface, steps = 200) {
   current_value <- value_strategy(
@@ -42,11 +42,11 @@ pnl_strategy <- function(strategy, spot, r, q, valuation_date,
   list(
     value = current_value,
     entry_cost = entry_costs,
-    pnl = current_value$total + entry_costs  # entry_costs is negative for long positions
+    pnl = current_value$total + entry_costs  # entry_costs already signed
   )
 }
 
-#' PnL curve across spot prices
+#' PnL curve across spot prices (in dollars)
 pnl_strategy_curve <- function(strategy, spot_range, r, q, valuation_date,
                                pricing_model = "bs", iv_surface, steps = 200) {
   results <- sapply(spot_range, function(s) {
@@ -81,6 +81,7 @@ pnl_strategy_curve <- function(strategy, spot_range, r, q, valuation_date,
 #' @param valuation_date Valuation date
 #' @param pricing_model Pricing model
 #' @param steps Steps for binomial
+#' @param default_iv Fallback IV if market_iv not found (default 0.2)
 #' @return PnL curve data frame
 #' @export
 pnl_strategy_backtest <- function(
@@ -90,13 +91,26 @@ pnl_strategy_backtest <- function(
     q,
     valuation_date,
     pricing_model = "binomial",
-    steps = 200
+    steps = 200,
+    default_iv = 0.2
 ) {
-  # Create an IV surface that returns stored market IV
+  # Validate that all options have market_iv
+  missing_iv <- sapply(strategy$legs, function(leg) {
+    instr <- leg$instrument
+    instr$type == "option" && is.null(instr$market_iv)
+  })
+  
+  if (any(missing_iv)) {
+    warning(sum(missing_iv), " option(s) missing market_iv. Using default_iv = ", default_iv)
+  }
+  
+  # Create an IV surface that returns stored market IV with fallback
   backtest_iv <- function(instrument, spot, date) {
-    instrument$market_iv %||% {
-      warning("No market_iv found for option, using 0.2")
-      0.2
+    if (instrument$type == "option") {
+      instrument$market_iv %||% default_iv
+    } else {
+      # For non-options, IV is irrelevant but function needs to return something
+      0
     }
   }
   
